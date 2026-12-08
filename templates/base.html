@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Docker Security Assessment{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+  <!-- ── Sidebar Navigation ── -->
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-icon">🐳</span>
+      <span class="brand-text">DockerSec</span>
+    </div>
+
+    <ul class="nav-links">
+      <li><a href="{{ url_for('dashboard') }}"       class="{% if request.endpoint == 'dashboard'       %}active{% endif %}">
+        <span class="nav-icon">📊</span> Dashboard
+      </a></li>
+      <li><a href="{{ url_for('containers_page') }}" class="{% if request.endpoint == 'containers_page' %}active{% endif %}">
+        <span class="nav-icon">📦</span> Containers
+      </a></li>
+      <li><a href="{{ url_for('connection_test') }}" class="{% if request.endpoint == 'connection_test' %}active{% endif %}">
+        <span class="nav-icon">🔌</span> Connection
+      </a></li>
+      <li><a href="{{ url_for('vuln_scan') }}" class="{% if request.endpoint == 'vuln_scan' %}active{% endif %}">
+        <span class="nav-icon">🔍</span> Vuln Scan
+      </a></li>
+      <li><a href="{{ url_for('security_checks') }}" class="{% if request.endpoint == 'security_checks' %}active{% endif %}">
+        <span class="nav-icon">🛡️</span> Security Checks
+      </a></li>
+      <li><a href="{{ url_for('reports') }}" class="{% if request.endpoint == 'reports' %}active{% endif %}">
+        <span class="nav-icon">📄</span> Reports
+      </a></li>
+      <li><a href="{{ url_for('about') }}" class="{% if request.endpoint == 'about' %}active{% endif %}">
+        <span class="nav-icon">ℹ️</span> About
+      </a></li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <span class="demo-badge" id="sidebarMode">⚠ DEMO MODE</span>
+    </div>
+  </nav>
+
+  <!-- ── Main Content ── -->
+  <main class="main-content">
+    <header class="top-bar">
+      <div>
+        <h1 class="page-title">{% block page_title %}{% endblock %}</h1>
+        <p class="page-subtitle">{% block page_subtitle %}{% endblock %}</p>
+      </div>
+      <div class="top-bar-right">
+        <span class="demo-pill" id="modePill">🔬 Loading...</span>
+      </div>
+    </header>
+
+    <div class="content-area">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+  <script>
+    // Update mode pill and sidebar badge based on connection status
+    fetch("/api/connection-status")
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var pill    = document.getElementById("modePill");
+        var sidebar = document.getElementById("sidebarMode");
+        if (!pill) return;
+        if (d.status === "connected") {
+          pill.textContent    = "🟢 LIVE — Kali Docker Connected";
+          pill.style.background = "rgba(63,185,80,0.12)";
+          pill.style.color      = "#3fb950";
+          pill.style.borderColor= "rgba(63,185,80,0.4)";
+          sidebar.textContent = "🟢 LIVE MODE";
+          sidebar.style.color = "#3fb950";
+        } else if (d.status === "lab") {
+          pill.textContent    = "🔵 Lab Data — Real Kali Containers";
+          pill.style.background = "rgba(88,166,255,0.12)";
+          pill.style.color      = "#58a6ff";
+          pill.style.borderColor= "rgba(88,166,255,0.4)";
+          sidebar.textContent = "🔵 LAB MODE";
+          sidebar.style.color = "#58a6ff";
+        } else if (d.status === "live-fallback") {
+          pill.textContent    = "🔵 Kali Lab Data (live connecting…)";
+          pill.style.background = "rgba(88,166,255,0.12)";
+          pill.style.color      = "#58a6ff";
+          pill.style.borderColor= "rgba(88,166,255,0.4)";
+          sidebar.textContent = "🔵 LAB FALLBACK";
+          sidebar.style.color = "#58a6ff";
+        } else {
+          pill.textContent    = "🔬 Demo Data Active";
+          sidebar.textContent = "⚠ DEMO MODE";
+        }
+      })
+      .catch(function(){ 
+        var pill = document.getElementById("modePill");
+        if (pill) pill.textContent = "🔬 Demo Data Active";
+      });
+  </script>
+</body>
+</html>

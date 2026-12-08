@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Connection Failed — Docker Security Assessment{% endblock %}
+{% block page_title %}Kali Docker Connection Failed{% endblock %}
+{% block page_subtitle %}LIVE mode could not reach the Kali Docker daemon{% endblock %}
+
+{% block content %}
+
+<div class="notice-banner" style="background:rgba(248,81,73,0.1);border-color:rgba(248,81,73,0.4);color:#f85149;margin-bottom:24px;">
+  🔴 <strong>LIVE MODE — Connection Failed</strong>
+  &nbsp;|&nbsp; DATA_MODE = "live" but Kali is unreachable. No demo data will be shown.
+</div>
+
+<div class="two-col-row" style="margin-bottom:24px;">
+
+  <!-- Error detail -->
+  <section class="table-section">
+    <div class="table-header"><h2>❌ Error Details</h2></div>
+    <div class="about-body">
+      <div class="about-row">
+        <span class="about-label">Error</span>
+        <span class="about-value" style="color:#f85149;font-family:monospace;font-size:12px;word-break:break-all;">{{ error }}</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Mode</span>
+        <span class="about-value"><span class="risk-badge risk-critical-risk">{{ mode | upper }}</span></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">SSH Target</span>
+        <span class="about-value"><code>{{ config.user }}@{{ config.host }}:{{ config.port }}</code></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fix steps -->
+  <section class="table-section">
+    <div class="table-header"><h2>🔧 How to Fix</h2></div>
+    <div class="about-body">
+      <div class="about-row">
+        <span class="about-label">1. Start Kali VM</span>
+        <span class="about-value">Boot your Kali Linux VirtualBox VM</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">2. Check port forward</span>
+        <span class="about-value">VirtualBox: Host <code>2222</code> → Guest <code>22</code></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">3. Test SSH</span>
+        <span class="about-value"><code>ssh -p 2222 selvapriya@127.0.0.1</code></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">4. Check Docker on Kali</span>
+        <span class="about-value"><code>sudo systemctl start docker</code></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">5. Add user to docker group</span>
+        <span class="about-value"><code>sudo usermod -aG docker selvapriya</code> then re-login</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Use demo mode instead</span>
+        <span class="about-value">Set <code>DATA_MODE = "demo"</code> in <code>scanner/data_provider.py</code></span>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Test connection button -->
+<section class="table-section">
+  <div class="table-header">
+    <h2>🔌 Test Connection</h2>
+    <button class="btn btn-scan" onclick="testConn(this)">🔄 Test Now</button>
+  </div>
+  <div class="info-grid" id="testGrid" style="display:none;">
+    <div class="info-item"><span class="info-label">SSH Status</span><span class="info-value" id="tSSH">—</span></div>
+    <div class="info-item"><span class="info-label">Docker Status</span><span class="info-value" id="tDocker">—</span></div>
+    <div class="info-item"><span class="info-label">Kali Hostname</span><span class="info-value" id="tHost">—</span></div>
+    <div class="info-item"><span class="info-label">Docker Version</span><span class="info-value" id="tVer">—</span></div>
+    <div class="info-item"><span class="info-label">Containers Found</span><span class="info-value" id="tCount">—</span></div>
+    <div class="info-item"><span class="info-label">Message</span><span class="info-value" id="tMsg">—</span></div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function testConn(btn) {
+  btn.disabled = true; btn.textContent = "⏳ Testing...";
+  document.getElementById("testGrid").style.display = "";
+  fetch("/api/connection-status")
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      btn.disabled = false; btn.textContent = "🔄 Test Now";
+      var ok = d.status === "connected";
+      document.getElementById("tSSH").innerHTML    = pill(d.ssh_status);
+      document.getElementById("tDocker").innerHTML = pill(d.docker_status);
+      document.getElementById("tHost").textContent  = d.kali_hostname  || "—";
+      document.getElementById("tVer").textContent   = d.docker_version || "—";
+      document.getElementById("tCount").textContent = d.containers != null ? d.containers : "—";
+      document.getElementById("tMsg").textContent   = d.message || "—";
+      if (ok) {
+        showToast("✅ Connected! Refresh the page to load real containers.", "success");
+      } else {
+        showToast("❌ " + d.message, "error");
+      }
+    })
+    .catch(function(){ btn.disabled=false; btn.textContent="🔄 Test Now"; showToast("❌ Request failed.","error"); });
+}
+function pill(v) {
+  if (!v || v === "n/a") return "<span style='color:#8b949e'>n/a</span>";
+  var ok = v === "connected";
+  var col = ok ? "#3fb950" : (v === "failed" ? "#f85149" : "#e3b341");
+  return "<span style='color:" + col + ";font-weight:700'>" + v.toUpperCase() + "</span>";
+}
+</script>
+{% endblock %}

@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Docker Security Assessment{% endblock %}
+{% block page_title %}Docker Container Security Assessment{% endblock %}
+{% block page_subtitle %}Container Vulnerability and Security Misconfiguration Analysis{% endblock %}
+
+{% block content %}
+
+<!-- ── Last Assessment + Mode bar ── -->
+<div class="meta-bar">
+  <span class="meta-item">🕐 Last Assessment: <strong>{{ last_assessment }}</strong></span>
+  <span class="meta-sep">|</span>
+  <span class="meta-item">Assessment Mode:
+    <strong class="mode-tag mode-{{ mode }}">
+      {% if mode == 'live' %}🟢 LIVE MODE
+      {% elif mode == 'lab' %}🔵 LAB MODE
+      {% else %}🟡 DEMO MODE{% endif %}
+    </strong>
+  </span>
+</div>
+
+<!-- ── Quick Actions ── -->
+<div class="quick-actions">
+  <button class="qa-btn qa-primary" id="scanAllBtn" onclick="scanAll()">
+    🔍 Scan All Containers
+  </button>
+  <a class="qa-btn" href="{{ url_for('containers_page') }}">
+    📋 View Vulnerabilities
+  </a>
+  <a class="qa-btn" href="{{ url_for('containers_page') }}">
+    🛡️ Security Checks
+  </a>
+  <button class="qa-btn" onclick="showToast('📄 Report generation coming soon.','info')">
+    📄 Generate Report
+  </button>
+</div>
+
+<!-- ── Summary Cards ── -->
+<section class="cards-grid">
+  <div class="card card-blue">
+    <div class="card-icon">📦</div>
+    <div class="card-value">{{ summary.total_containers }}</div>
+    <div class="card-label">Total Containers</div>
+  </div>
+  <div class="card card-green">
+    <div class="card-icon">✅</div>
+    <div class="card-value">{{ summary.secure_containers }}</div>
+    <div class="card-label">Secure Containers</div>
+  </div>
+  <div class="card card-red">
+    <div class="card-icon">⚠️</div>
+    <div class="card-value">{{ summary.vulnerable_containers }}</div>
+    <div class="card-label">Vulnerable Containers</div>
+  </div>
+  <div class="card card-score">
+    <div class="card-icon">🎯</div>
+    <div class="card-value">{{ summary.average_score }}</div>
+    <div class="card-label">Avg Security Score</div>
+  </div>
+  <div class="card card-critical">
+    <div class="card-icon">🔴</div>
+    <div class="card-value">{{ summary.critical_findings }}</div>
+    <div class="card-label">Critical Findings</div>
+  </div>
+  <div class="card card-high">
+    <div class="card-icon">🟠</div>
+    <div class="card-value">{{ summary.high_findings }}</div>
+    <div class="card-label">High Findings</div>
+  </div>
+  <div class="card card-medium">
+    <div class="card-icon">🟡</div>
+    <div class="card-value">{{ summary.medium_findings }}</div>
+    <div class="card-label">Medium Findings</div>
+  </div>
+  <div class="card card-low">
+    <div class="card-icon">🟢</div>
+    <div class="card-value">{{ summary.low_findings }}</div>
+    <div class="card-label">Low Findings</div>
+  </div>
+</section>
+
+<!-- ── Charts Row ── -->
+<div class="charts-row">
+  <div class="chart-panel">
+    <div class="chart-title">Findings by Severity</div>
+    <canvas id="severityChart" height="140"></canvas>
+  </div>
+  <div class="chart-panel chart-panel-small">
+    <div class="chart-title">Container Risk Distribution</div>
+    <div class="risk-donut-wrap">
+      <canvas id="riskChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ── Bottom Two-Column Layout ── -->
+<div class="two-col-row">
+
+  <!-- LEFT: Recent Assessments -->
+  <section class="table-section">
+    <div class="table-header">
+      <h2>🕐 Recent Assessments</h2>
+      <span class="section-hint">Latest 5 scans</span>
+    </div>
+    <div class="table-wrapper">
+      <table class="data-table" id="recentTable">
+        <thead>
+          <tr>
+            <th>Container</th>
+            <th>Score</th>
+            <th>Risk</th>
+            <th>Findings</th>
+            <th>Time</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="recentBody">
+          <tr id="noHistoryRow">
+            <td colspan="6" class="empty-state">No assessments performed yet. Click Scan All to start.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- RIGHT: Top Recommendations -->
+  <section class="table-section">
+    <div class="table-header">
+      <h2>💡 Top Security Recommendations</h2>
+      <span class="section-hint">Based on current findings</span>
+    </div>
+    <ul class="rec-list">
+      {% if recommendations %}
+        {% for r in recommendations[:7] %}
+        <li class="rec-item rec-{{ r.severity | lower }}">
+          <span class="rec-icon">
+            {% if r.severity in ('CRITICAL','HIGH') %}⚠{% else %}ℹ{% endif %}
+          </span>
+          <div class="rec-body">
+            <span class="rec-text">{{ r.recommendation }}</span>
+            <span class="sev-badge sev-{{ r.severity | lower }}">{{ r.severity }}</span>
+          </div>
+        </li>
+        {% endfor %}
+        <li class="rec-item rec-pass">
+          <span class="rec-icon">✓</span>
+          <div class="rec-body">
+            <span class="rec-text">Regularly scan images with Trivy (planned next phase)</span>
+            <span class="sev-badge sev-info">INFO</span>
+          </div>
+        </li>
+      {% else %}
+        <li class="rec-item rec-pass">
+          <span class="rec-icon">✓</span>
+          <div class="rec-body"><span class="rec-text">All containers passed security checks.</span></div>
+        </li>
+      {% endif %}
+    </ul>
+  </section>
+
+</div>
+
+<!-- ── Bottom Three-Column: Score Legend + Project Status + Container Table ── -->
+<div class="three-col-row">
+
+  <!-- Security Score Legend -->
+  <section class="table-section">
+    <div class="table-header">
+      <h2>🎯 Security Score</h2>
+    </div>
+    <ul class="score-legend">
+      <li><span class="sl-range" style="color:#3fb950">90–100</span><span class="sl-label">Secure</span><div class="sl-bar" style="width:100%;background:#3fb950"></div></li>
+      <li><span class="sl-range" style="color:#58a6ff">75–89</span><span class="sl-label">Low Risk</span><div class="sl-bar" style="width:89%;background:#58a6ff"></div></li>
+      <li><span class="sl-range" style="color:#e3b341">50–74</span><span class="sl-label">Medium Risk</span><div class="sl-bar" style="width:74%;background:#e3b341"></div></li>
+      <li><span class="sl-range" style="color:#d29922">25–49</span><span class="sl-label">High Risk</span><div class="sl-bar" style="width:49%;background:#d29922"></div></li>
+      <li><span class="sl-range" style="color:#f85149">0–24</span><span class="sl-label">Critical Risk</span><div class="sl-bar" style="width:24%;background:#f85149"></div></li>
+    </ul>
+    <div class="score-expand">
+      <button class="expand-btn" onclick="toggleCalc()">❓ How is this calculated?</button>
+      <div id="calcDetail" style="display:none;" class="calc-detail">
+        Score starts at 100. Each <strong>FAIL</strong> finding deducts:
+        CRITICAL −30 · HIGH −20 · MEDIUM −10 · LOW −5.<br>
+        <em>This is the project's own assessment methodology, not an official industry standard.</em>
+      </div>
+    </div>
+  </section>
+
+  <!-- Project Status -->
+  <section class="table-section">
+    <div class="table-header"><h2>📋 Project Status</h2></div>
+    <ul class="status-list">
+      <li><span class="sl-name">Docker Environment</span>   <span class="sl-tag sl-ready">✓ Ready</span></li>
+      <li><span class="sl-name">Security Assessment</span>  <span class="sl-tag sl-ready">✓ Ready</span></li>
+      <li><span class="sl-name">Dashboard</span>            <span class="sl-tag sl-ready">✓ Ready</span></li>
+      <li><span class="sl-name">Trivy Integration</span>    <span class="sl-tag sl-demo">✓ Demo</span></li>
+      <li><span class="sl-name">Kali Lab Integration</span> <span class="sl-tag sl-planned">⏳ Planned</span></li>
+      <li><span class="sl-name">Report Generation</span>   <span class="sl-tag sl-ready">✓ Ready</span></li>
+    </ul>
+  </section>
+
+</div>
+
+<!-- ── Container Table ── -->
+<section class="table-section">
+  <div class="table-header">
+    <h2>Container Overview</h2>
+    <div class="table-controls">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="containerSearch" class="search-input"
+               placeholder="Search containers..." oninput="filterContainers()">
+      </div>
+      <select id="riskFilter" class="risk-select" onchange="filterContainers()">
+        <option value="">All Risk Levels</option>
+        <option value="SECURE">Secure</option>
+        <option value="LOW RISK">Low Risk</option>
+        <option value="MEDIUM RISK">Medium Risk</option>
+        <option value="HIGH RISK">High Risk</option>
+        <option value="CRITICAL RISK">Critical Risk</option>
+      </select>
+      <span class="demo-note" id="dataSourceNote">⏳ Loading...</span>
+    </div>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Container Name</th>
+          <th>Image</th>
+          <th>Status</th>
+          <th>Security Score</th>
+          <th>Risk Level</th>
+          <th>Data Source</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="containerTableBody">
+        {% for c in containers %}
+        <tr data-name="{{ c.name | lower }}" data-risk="{{ c.risk_level }}">
+          <td>
+            <span class="container-name">{{ c.name }}</span>
+            {% if c.is_demo %}<span class="badge-demo">DEMO</span>
+            {% else %}<span class="badge-lab">LAB</span>{% endif %}
+          </td>
+          <td><code class="image-tag">{{ c.image }}</code></td>
+          <td>
+            <span class="status-badge status-{{ c.status }}">{{ c.status | upper }}</span>
+          </td>
+          <td>
+            <div class="score-bar-wrap">
+              <div class="score-bar-track">
+                <div class="score-bar" style="width:{{ c.score }}%" data-score="{{ c.score }}"></div>
+              </div>
+              <span class="score-num">{{ c.score }}/100</span>
+            </div>
+          </td>
+          <td>
+            <span class="risk-badge risk-{{ c.risk_level | replace(' ', '-') | lower }}">
+              {{ c.risk_level }}
+            </span>
+          </td>
+          <td><span class="source-badge">{{ c.data_source }}</span></td>
+          <td class="action-cell">
+            <a href="{{ url_for('container_detail', container_name=c.name) }}"
+               class="btn btn-view">View Details</a>
+            <button class="btn btn-scan" id="scan-btn-{{ c.id }}"
+                    onclick="runScan('{{ c.name }}', '{{ c.id }}')">Scan</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="empty-state" id="noResults" style="display:none;">No containers match your filter.</div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// ── Charts ────────────────────────────────────────────────────────────────
+(function () {
+  var sev  = {
+    critical: {{ summary.critical_findings }},
+    high:     {{ summary.high_findings }},
+    medium:   {{ summary.medium_findings }},
+    low:      {{ summary.low_findings }}
+  };
+  var risk = {{ summary.risk_distribution | tojson }};
+
+  // Severity bar chart
+  new Chart(document.getElementById("severityChart"), {
+    type: "bar",
+    data: {
+      labels: ["Critical", "High", "Medium", "Low"],
+      datasets: [{
+        data: [sev.critical, sev.high, sev.medium, sev.low],
+        backgroundColor: ["#f85149", "#d29922", "#e3b341", "#3fb950"],
+        borderRadius: 5,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#8b949e" }, grid: { color: "#21262d" } },
+        y: { ticks: { color: "#8b949e", stepSize: 1 }, grid: { color: "#21262d" }, beginAtZero: true }
+      }
+    }
+  });
+
+  // Risk doughnut — only non-zero slices
+  var riskLabels = Object.keys(risk).filter(function (k) { return risk[k] > 0; });
+  var riskValues = riskLabels.map(function (k) { return risk[k]; });
+  var colorMap   = { "SECURE": "#3fb950", "LOW RISK": "#58a6ff", "MEDIUM RISK": "#e3b341",
+                     "HIGH RISK": "#d29922", "CRITICAL RISK": "#f85149" };
+  var riskColors = riskLabels.map(function (k) { return colorMap[k] || "#8b949e"; });
+
+  new Chart(document.getElementById("riskChart"), {
+    type: "doughnut",
+    data: {
+      labels: riskLabels,
+      datasets: [{ data: riskValues, backgroundColor: riskColors, borderWidth: 2, borderColor: "#1c2128" }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      cutout: "62%",
+      plugins: {
+        legend: { position: "bottom", labels: { color: "#8b949e", boxWidth: 10, padding: 10, font: { size: 11 } } }
+      }
+    }
+  });
+})();
+
+// ── Data source note ──────────────────────────────────────────────────────
+fetch("/api/connection-status")
+  .then(function (r) { return r.json(); })
+  .then(function (d) {
+    var note = document.getElementById("dataSourceNote");
+    if (!note) return;
+    if (d.status === "connected") {
+      note.textContent = "🟢 Live — Kali Docker connected (" + d.docker_version + ")";
+      note.style.cssText = "color:#3fb950;background:rgba(63,185,80,0.1);border-color:rgba(63,185,80,0.3)";
+    } else if (d.status === "lab" || d.status === "live-fallback") {
+      note.textContent = "🔵 Real Kali lab data";
+      note.style.cssText = "color:#58a6ff;background:rgba(88,166,255,0.1);border-color:rgba(88,166,255,0.3)";
+    } else if (d.status === "demo") {
+      note.textContent = "🟡 Demo mode — simulated data";
+      note.style.cssText = "color:#e3b341;background:rgba(227,179,65,0.1);border-color:rgba(227,179,65,0.3)";
+    } else {
+      note.textContent = "🔵 Kali lab data (connecting…)";
+      note.style.cssText = "color:#58a6ff;background:rgba(88,166,255,0.1);border-color:rgba(88,166,255,0.3)";
+    }
+  }).catch(function () {});
+
+// ── Recent Assessments ────────────────────────────────────────────────────
+function loadHistory() {
+  fetch("/api/scan-history")
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      var tbody = document.getElementById("recentBody");
+      var noRow = document.getElementById("noHistoryRow");
+      if (!data || data.length === 0) {
+        if (noRow) noRow.style.display = "";
+        return;
+      }
+      if (noRow) noRow.style.display = "none";
+      var rows = "";
+      data.slice(0, 5).forEach(function (h) {
+        var scoreColor = h.score >= 90 ? "#3fb950" : h.score >= 75 ? "#58a6ff" :
+                         h.score >= 50 ? "#e3b341" : h.score >= 25 ? "#d29922" : "#f85149";
+        rows += "<tr>" +
+          "<td><span class='container-name'>" + h.container + "</span></td>" +
+          "<td><strong style='color:" + scoreColor + "'>" + h.score + "</strong></td>" +
+          "<td><span class='risk-badge risk-" + h.risk_level.replace(/ /g,"-").toLowerCase() + "'>" + h.risk_level + "</span></td>" +
+          "<td><span style='color:#f85149'>" + h.fail_count + " Fail</span> / <span style='color:#e3b341'>" + h.warn_count + " Warn</span></td>" +
+          "<td style='color:#8b949e;font-size:12px'>" + h.time + "</td>" +
+          "<td><a href='/containers' class='btn btn-view' style='padding:3px 8px;font-size:11px'>View</a></td>" +
+          "</tr>";
+      });
+      tbody.innerHTML = rows;
+    }).catch(function () {});
+}
+loadHistory();
+
+// ── Scan All ─────────────────────────────────────────────────────────────
+function scanAll() {
+  var btn = document.getElementById("scanAllBtn");
+  btn.disabled = true;
+  btn.textContent = "⏳ Scanning...";
+  fetch("/api/scan-all", { method: "POST", headers: { "Content-Type": "application/json" } })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      btn.disabled = false;
+      btn.textContent = "🔍 Scan All Containers";
+      showToast("✅ Assessment Completed — " + data.scanned + " containers scanned.", "success");
+      loadHistory();
+    })
+    .catch(function () {
+      btn.disabled = false;
+      btn.textContent = "🔍 Scan All Containers";
+      showToast("❌ Scan failed.", "error");
+    });
+}
+
+// ── Score legend toggle ───────────────────────────────────────────────────
+function toggleCalc() {
+  var el = document.getElementById("calcDetail");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+</script>
+{% endblock %}

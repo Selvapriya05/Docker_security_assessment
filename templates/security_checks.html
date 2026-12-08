@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Security Checks — Docker Security Assessment{% endblock %}
+{% block page_title %}Security Checks{% endblock %}
+{% block page_subtitle %}All 7 security checks run against each container{% endblock %}
+
+{% block content %}
+
+<!-- Check legend -->
+<div class="meta-bar" style="margin-bottom:20px;flex-wrap:wrap;gap:16px;">
+  <span class="meta-item">🛡️ <strong>7 checks</strong> per container</span>
+  <span class="meta-sep">|</span>
+  <span class="meta-item"><span class="status-pill status-pill-fail" style="font-size:11px;">FAIL</span> = Security issue found</span>
+  <span class="meta-sep">|</span>
+  <span class="meta-item"><span class="status-pill status-pill-warning" style="font-size:11px;">WARNING</span> = Review recommended</span>
+  <span class="meta-sep">|</span>
+  <span class="meta-item"><span class="status-pill status-pill-pass" style="font-size:11px;">PASS</span> = No issue</span>
+</div>
+
+<!-- Check descriptions reference card -->
+<section class="table-section" style="margin-bottom:24px;">
+  <div class="table-header"><h2>📋 Check Reference</h2></div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>#</th><th>Check Name</th><th>Severity</th><th>What it detects</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>Privileged Mode</strong></td><td><span class="sev-badge sev-critical">CRITICAL</span></td><td style="font-size:12px;">Container running with --privileged flag (full host access)</td></tr>
+        <tr><td>2</td><td><strong>Running as Root</strong></td><td><span class="sev-badge sev-high">HIGH</span></td><td style="font-size:12px;">Container process runs as UID 0 (root user)</td></tr>
+        <tr><td>3</td><td><strong>Host Network Mode</strong></td><td><span class="sev-badge sev-high">HIGH</span></td><td style="font-size:12px;">Container shares host network stack (no isolation)</td></tr>
+        <tr><td>4</td><td><strong>Read-Only Filesystem</strong></td><td><span class="sev-badge sev-medium">MEDIUM</span></td><td style="font-size:12px;">Root filesystem is writable (attacker can modify files)</td></tr>
+        <tr><td>5</td><td><strong>Sensitive Mounts</strong></td><td><span class="sev-badge sev-high">HIGH</span></td><td style="font-size:12px;">Host paths like /etc, /proc, /sys mounted inside container</td></tr>
+        <tr><td>6</td><td><strong>Docker Socket Mount</strong></td><td><span class="sev-badge sev-critical">CRITICAL</span></td><td style="font-size:12px;">/var/run/docker.sock mounted (full Docker daemon control)</td></tr>
+        <tr><td>7</td><td><strong>Sensitive Ports</strong></td><td><span class="sev-badge sev-medium">MEDIUM</span></td><td style="font-size:12px;">SSH (22), Telnet (23), RDP (3389), VNC (5900) exposed</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Per-container full check results -->
+{% for c in containers %}
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="container-card-header">
+    <div>
+      <span class="container-name-lg">{{ c.name }}</span>
+      {% if c.is_demo %}<span class="badge-demo">DEMO</span>{% else %}<span class="badge-lab">LAB</span>{% endif %}
+      <code class="image-tag" style="margin-left:8px;">{{ c.image }}</code>
+    </div>
+    <div class="container-card-meta">
+      <span class="status-badge status-{{ c.status }}">{{ c.status | upper }}</span>
+      <span class="risk-badge risk-{{ c.risk_level | replace(' ','-') | lower }}">{{ c.risk_level }}</span>
+      <span class="score-circle" data-score="{{ c.score }}">{{ c.score }}</span>
+      <!-- Mini pass/fail summary -->
+      <span style="font-size:11px;color:#f85149;margin-left:4px;">
+        {{ c.findings | selectattr('status','eq','FAIL') | list | length }} fail
+      </span>
+      <span style="font-size:11px;color:#e3b341;">
+        {{ c.findings | selectattr('status','eq','WARNING') | list | length }} warn
+      </span>
+      <span style="font-size:11px;color:#3fb950;">
+        {{ c.findings | selectattr('status','eq','PASS') | list | length }} pass
+      </span>
+    </div>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table findings-table">
+      <thead>
+        <tr><th>#</th><th>Check</th><th>Result</th><th>Severity</th><th>Details</th></tr>
+      </thead>
+      <tbody>
+        {% for f in c.findings %}
+        <tr class="finding-row-{{ f.status | lower }}">
+          <td style="color:var(--text-muted);font-size:12px;">{{ loop.index }}</td>
+          <td><strong>{{ f.check }}</strong></td>
+          <td><span class="status-pill status-pill-{{ f.status | lower }}">{{ f.status }}</span></td>
+          <td><span class="sev-badge sev-{{ f.severity | lower }}">{{ f.severity }}</span></td>
+          <td style="font-size:12px;color:var(--text-muted);">
+            {{ f.description }}
+            {% if f.status != 'PASS' %}
+            <br><span style="color:#58a6ff;">→ {{ f.recommendation }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endfor %}
+
+{% endblock %}

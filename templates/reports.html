@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Reports — Docker Security Assessment{% endblock %}
+{% block page_title %}Security Assessment Report{% endblock %}
+{% block page_subtitle %}Full security report for all assessed containers{% endblock %}
+
+{% block content %}
+
+<!-- Report header -->
+<div class="meta-bar" style="margin-bottom:20px;justify-content:space-between;">
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+    <span class="meta-item">📅 Generated: <strong>{{ generated }}</strong></span>
+    <span class="meta-sep">|</span>
+    <span class="meta-item">Mode: <strong class="mode-tag mode-{{ mode }}">
+      {% if mode == 'live' %}🟢 LIVE{% elif mode == 'lab' %}🔵 LAB{% else %}🟡 DEMO{% endif %}
+    </strong></span>
+    <span class="meta-sep">|</span>
+    <span class="meta-item">📦 Containers: <strong>{{ containers | length }}</strong></span>
+  </div>
+  <button class="qa-btn qa-primary" onclick="window.print()">🖨️ Print / Save PDF</button>
+</div>
+
+<!-- Executive Summary -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header"><h2>📊 Executive Summary</h2></div>
+  <div class="info-grid">
+    <div class="info-item">
+      <span class="info-label">Total Containers</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;">{{ summary.total_containers }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Secure / Low Risk</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;color:#3fb950;">{{ summary.secure_containers }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Vulnerable</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;color:#f85149;">{{ summary.vulnerable_containers }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Average Score</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;">{{ summary.average_score }}/100</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Critical Findings</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;color:#f85149;">{{ summary.critical_findings }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">High Findings</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;color:#d29922;">{{ summary.high_findings }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Medium Findings</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;color:#e3b341;">{{ summary.medium_findings }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Low Findings</span>
+      <span class="info-value" style="font-size:22px;font-weight:700;color:#3fb950;">{{ summary.low_findings }}</span>
+    </div>
+  </div>
+</section>
+
+<!-- Container Score Table -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header"><h2>🎯 Container Security Scores</h2></div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Container</th><th>Image</th><th>Status</th>
+          <th>Score</th><th>Risk Level</th>
+          <th>Fail</th><th>Warn</th><th>Pass</th><th>Data Source</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in containers %}
+        <tr>
+          <td>
+            <strong>{{ c.name }}</strong>
+            {% if c.is_demo %}<span class="badge-demo">DEMO</span>{% else %}<span class="badge-lab">LAB</span>{% endif %}
+          </td>
+          <td><code class="image-tag">{{ c.image }}</code></td>
+          <td><span class="status-badge status-{{ c.status }}">{{ c.status | upper }}</span></td>
+          <td>
+            <div class="score-bar-wrap">
+              <div class="score-bar-track">
+                <div class="score-bar" style="width:{{ c.score }}%" data-score="{{ c.score }}"></div>
+              </div>
+              <span class="score-num">{{ c.score }}/100</span>
+            </div>
+          </td>
+          <td><span class="risk-badge risk-{{ c.risk_level | replace(' ','-') | lower }}">{{ c.risk_level }}</span></td>
+          <td style="color:#f85149;font-weight:700;">{{ c.findings | selectattr('status','eq','FAIL') | list | length }}</td>
+          <td style="color:#e3b341;font-weight:700;">{{ c.findings | selectattr('status','eq','WARNING') | list | length }}</td>
+          <td style="color:#3fb950;font-weight:700;">{{ c.findings | selectattr('status','eq','PASS') | list | length }}</td>
+          <td><span class="source-badge">{{ c.data_source }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Full findings per container -->
+{% for c in containers %}
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header">
+    <h2>🔍 {{ c.name }} — Full Findings</h2>
+    <span class="risk-badge risk-{{ c.risk_level | replace(' ','-') | lower }}">{{ c.risk_level }} · {{ c.score }}/100</span>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table findings-table">
+      <thead><tr><th>Check</th><th>Result</th><th>Severity</th><th>Description</th><th>Recommendation</th></tr></thead>
+      <tbody>
+        {% for f in c.findings %}
+        <tr class="finding-row-{{ f.status | lower }}">
+          <td><strong>{{ f.check }}</strong></td>
+          <td><span class="status-pill status-pill-{{ f.status | lower }}">{{ f.status }}</span></td>
+          <td><span class="sev-badge sev-{{ f.severity | lower }}">{{ f.severity }}</span></td>
+          <td style="font-size:12px;">{{ f.description }}</td>
+          <td class="rec-cell">{{ f.recommendation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endfor %}
+
+<!-- Scan History -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header"><h2>🕐 Scan History</h2></div>
+  {% if history %}
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead><tr><th>Container</th><th>Score</th><th>Risk Level</th><th>Fail</th><th>Warn</th><th>Time</th></tr></thead>
+      <tbody>
+        {% for h in history %}
+        <tr>
+          <td><strong>{{ h.container }}</strong></td>
+          <td style="color:{% if h.score >= 90 %}#3fb950{% elif h.score >= 75 %}#58a6ff{% elif h.score >= 50 %}#e3b341{% else %}#f85149{% endif %};font-weight:700;">{{ h.score }}/100</td>
+          <td><span class="risk-badge risk-{{ h.risk_level | replace(' ','-') | lower }}">{{ h.risk_level }}</span></td>
+          <td style="color:#f85149;font-weight:700;">{{ h.fail_count }}</td>
+          <td style="color:#e3b341;font-weight:700;">{{ h.warn_count }}</td>
+          <td style="color:var(--text-muted);font-size:12px;">{{ h.timestamp }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">No scan history yet. Use "Scan All" on the dashboard to generate history.</div>
+  {% endif %}
+</section>
+
+<!-- Disclaimer -->
+<div class="notice-banner" style="margin-bottom:20px;background:rgba(88,166,255,0.08);border-color:rgba(88,166,255,0.3);color:#58a6ff;">
+  ℹ️ <strong>Disclaimer:</strong> This report is generated by the DockerSec project's own assessment methodology.
+  Scores and risk levels are not an official industry standard. This tool is for authorized, defensive
+  cybersecurity purposes only as part of an academic project.
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<style>
+@media print {
+  .sidebar, .top-bar, .meta-bar button, .qa-btn { display: none !important; }
+  .main-content { margin-left: 0 !important; }
+  .table-section { break-inside: avoid; }
+}
+</style>
+{% endblock %}

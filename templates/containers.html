@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Containers — Docker Security Assessment{% endblock %}
+{% block page_title %}Container Details{% endblock %}
+{% block page_subtitle %}Security findings for each assessed container{% endblock %}
+
+{% block content %}
+
+{% for c in containers %}
+<section class="container-card">
+
+  <!-- Container Header -->
+  <div class="container-card-header">
+    <div>
+      <span class="container-name-lg">{{ c.name }}</span>
+      {% if c.is_demo %}<span class="badge-demo">DEMO</span>{% endif %}
+      <span class="image-tag-sm">{{ c.image }}</span>
+    </div>
+    <div class="container-card-meta">
+      <span class="status-badge status-{{ c.status }}">{{ c.status | upper }}</span>
+      <span class="risk-badge risk-{{ c.risk_level | replace(' ', '-') | lower }}">
+        {{ c.risk_level }}
+      </span>
+      <span class="score-circle" data-score="{{ c.score }}">{{ c.score }}</span>
+    </div>
+  </div>
+
+  <!-- Findings Table -->
+  <div class="table-wrapper">
+    <table class="data-table findings-table">
+      <thead>
+        <tr>
+          <th>Check</th>
+          <th>Status</th>
+          <th>Severity</th>
+          <th>Description</th>
+          <th>Recommendation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in c.findings %}
+        <tr class="finding-row finding-{{ f.status | lower }}">
+          <td><strong>{{ f.check }}</strong></td>
+          <td>
+            <span class="status-pill status-pill-{{ f.status | lower }}">
+              {{ f.status }}
+            </span>
+          </td>
+          <td>
+            <span class="sev-badge sev-{{ f.severity | lower }}">
+              {{ f.severity }}
+            </span>
+          </td>
+          <td>{{ f.description }}</td>
+          <td class="rec-cell">{{ f.recommendation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</section>
+{% endfor %}
+
+{% endblock %}

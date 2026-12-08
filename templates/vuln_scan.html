@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Vulnerability Scan — Docker Security Assessment{% endblock %}
+{% block page_title %}Vulnerability Scan{% endblock %}
+{% block page_subtitle %}Security vulnerabilities detected across all containers{% endblock %}
+
+{% block content %}
+
+<!-- Summary bar -->
+<div class="meta-bar" style="margin-bottom:20px;">
+  <span class="meta-item">📦 Containers scanned: <strong>{{ containers | length }}</strong></span>
+  <span class="meta-sep">|</span>
+  <span class="meta-item">Mode: <strong class="mode-tag mode-{{ mode }}">
+    {% if mode == 'live' %}🟢 LIVE{% elif mode == 'lab' %}🔵 LAB{% else %}🟡 DEMO{% endif %}
+  </strong></span>
+  <span class="meta-sep">|</span>
+  <span class="meta-item">🔴 Critical:
+    <strong style="color:#f85149">
+      {% set ns2 = namespace(count=0) %}
+      {% for c in containers %}{% for f in c.findings %}{% if f.status == 'FAIL' and f.severity == 'CRITICAL' %}{% set ns2.count = ns2.count + 1 %}{% endif %}{% endfor %}{% endfor %}
+      {{ ns2.count }}
+    </strong>
+  </span>
+  <span class="meta-sep">|</span>
+  <span class="meta-item">🟠 High:
+    <strong style="color:#d29922">
+      {% set ns3 = namespace(count=0) %}
+      {% for c in containers %}{% for f in c.findings %}{% if f.status == 'FAIL' and f.severity == 'HIGH' %}{% set ns3.count = ns3.count + 1 %}{% endif %}{% endfor %}{% endfor %}
+      {{ ns3.count }}
+    </strong>
+  </span>
+</div>
+
+{% set ns = namespace(total_fail=0, total_warn=0) %}
+{% for c in containers %}
+  {% for f in c.findings %}
+    {% if f.status == 'FAIL' %}{% set ns.total_fail = ns.total_fail + 1 %}{% endif %}
+    {% if f.status == 'WARNING' %}{% set ns.total_warn = ns.total_warn + 1 %}{% endif %}
+  {% endfor %}
+{% endfor %}
+
+<!-- Totals cards -->
+<div class="cards-grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-bottom:24px;">
+  <div class="card card-critical">
+    <div class="card-icon">🔴</div>
+    <div class="card-value">{{ ns.total_fail }}</div>
+    <div class="card-label">Total Failures</div>
+  </div>
+  <div class="card card-medium">
+    <div class="card-icon">🟡</div>
+    <div class="card-value">{{ ns.total_warn }}</div>
+    <div class="card-label">Total Warnings</div>
+  </div>
+  <div class="card card-green">
+    <div class="card-icon">✅</div>
+    <div class="card-value">{{ containers | selectattr('risk_level','in',['SECURE','LOW RISK']) | list | length }}</div>
+    <div class="card-label">Low/Secure Containers</div>
+  </div>
+  <div class="card card-red">
+    <div class="card-icon">⚠️</div>
+    <div class="card-value">{{ containers | rejectattr('risk_level','in',['SECURE','LOW RISK']) | list | length }}</div>
+    <div class="card-label">At-Risk Containers</div>
+  </div>
+</div>
+
+<!-- Per-container vulnerability tables -->
+{% for c in containers %}
+{% set fails = c.findings | selectattr('status','eq','FAIL') | list %}
+{% set warns = c.findings | selectattr('status','eq','WARNING') | list %}
+{% if fails or warns %}
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="container-card-header">
+    <div>
+      <span class="container-name-lg">{{ c.name }}</span>
+      {% if c.is_demo %}<span class="badge-demo">DEMO</span>{% else %}<span class="badge-lab">LAB</span>{% endif %}
+      <code class="image-tag" style="margin-left:8px;">{{ c.image }}</code>
+    </div>
+    <div class="container-card-meta">
+      <span class="status-badge status-{{ c.status }}">{{ c.status | upper }}</span>
+      <span class="risk-badge risk-{{ c.risk_level | replace(' ','-') | lower }}">{{ c.risk_level }}</span>
+      <span class="score-circle" data-score="{{ c.score }}">{{ c.score }}</span>
+      <a href="{{ url_for('container_detail', container_name=c.name) }}" class="btn btn-view" style="font-size:11px;padding:4px 10px;">Details</a>
+    </div>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table findings-table">
+      <thead>
+        <tr><th>Check</th><th>Status</th><th>Severity</th><th>Description</th><th>Recommendation</th></tr>
+      </thead>
+      <tbody>
+        {% for f in fails %}
+        <tr class="finding-row-fail">
+          <td><strong>{{ f.check }}</strong></td>
+          <td><span class="status-pill status-pill-fail">FAIL</span></td>
+          <td><span class="sev-badge sev-{{ f.severity | lower }}">{{ f.severity }}</span></td>
+          <td style="font-size:12px;">{{ f.description }}</td>
+          <td class="rec-cell">{{ f.recommendation }}</td>
+        </tr>
+        {% endfor %}
+        {% for f in warns %}
+        <tr class="finding-row-warning">
+          <td><strong>{{ f.check }}</strong></td>
+          <td><span class="status-pill status-pill-warning">WARNING</span></td>
+          <td><span class="sev-badge sev-{{ f.severity | lower }}">{{ f.severity }}</span></td>
+          <td style="font-size:12px;">{{ f.description }}</td>
+          <td class="rec-cell">{{ f.recommendation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="container-card-header">
+    <div>
+      <span class="container-name-lg">{{ c.name }}</span>
+      {% if c.is_demo %}<span class="badge-demo">DEMO</span>{% else %}<span class="badge-lab">LAB</span>{% endif %}
+    </div>
+    <div class="container-card-meta">
+      <span class="risk-badge risk-secure">SECURE</span>
+      <span class="score-circle" data-score="{{ c.score }}">{{ c.score }}</span>
+    </div>
+  </div>
+  <div class="empty-state" style="padding:20px;">✅ No vulnerabilities found for this container.</div>
+</section>
+{% endif %}
+{% endfor %}
+
+{% endblock %}

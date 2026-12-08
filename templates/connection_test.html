@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Connection Test — Docker Security Assessment{% endblock %}
+{% block page_title %}Kali Linux Docker Connection{% endblock %}
+{% block page_subtitle %}SSH + Docker CLI connection diagnostics{% endblock %}
+
+{% block content %}
+
+<!-- Mode banner -->
+<div class="notice-banner" style="margin-bottom:20px;
+  {% if mode == 'live' %}background:rgba(63,185,80,0.1);border-color:rgba(63,185,80,0.4);color:#3fb950;
+  {% elif mode == 'lab' %}background:rgba(88,166,255,0.1);border-color:rgba(88,166,255,0.4);color:#58a6ff;
+  {% else %}background:rgba(210,153,34,0.1);border-color:rgba(210,153,34,0.4);color:#d29922;{% endif %}">
+  {% if mode == 'live' %}🟢 <strong>LIVE MODE</strong> — Connecting to real Kali Docker via SSH
+  {% elif mode == 'lab' %}🔵 <strong>LAB MODE</strong> — Showing static Kali container data
+  {% else %}🟡 <strong>DEMO MODE</strong> — Showing simulated demo data{% endif %}
+</div>
+
+<!-- Test button + live results -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header">
+    <h2>🔌 Connection Diagnostics</h2>
+    <button class="btn btn-scan" id="testBtn" onclick="testConnection(this)">🔄 Test Connection Now</button>
+  </div>
+  <div class="info-grid">
+    <div class="info-item">
+      <span class="info-label">Current Mode</span>
+      <span class="info-value">
+        <span class="risk-badge {% if mode == 'live' %}risk-secure{% elif mode == 'lab' %}risk-low-risk{% else %}risk-medium-risk{% endif %}">
+          {{ mode | upper }}
+        </span>
+      </span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">SSH Target</span>
+      <span class="info-value"><code id="sshTarget">{{ status.ssh_target or (config.user ~ '@' ~ config.host ~ ':' ~ config.port) if config else '—' }}</code></span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">SSH Status</span>
+      <span class="info-value" id="sshStatus">
+        {% if status.ssh_status == 'connected' %}<span style="color:#3fb950;font-weight:700">CONNECTED</span>
+        {% elif status.ssh_status == 'failed' %}<span style="color:#f85149;font-weight:700">FAILED</span>
+        {% else %}<span style="color:#8b949e">{{ status.ssh_status | upper }}</span>{% endif %}
+      </span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Docker Status</span>
+      <span class="info-value" id="dockerStatus">
+        {% if status.docker_status == 'connected' %}<span style="color:#3fb950;font-weight:700">CONNECTED</span>
+        {% elif status.docker_status == 'failed' %}<span style="color:#f85149;font-weight:700">FAILED</span>
+        {% else %}<span style="color:#8b949e">{{ status.docker_status | upper }}</span>{% endif %}
+      </span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Kali Hostname</span>
+      <span class="info-value" id="kaliHost">{{ status.kali_hostname or '—' }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Docker Version (Kali)</span>
+      <span class="info-value" id="dockerVer">{{ status.docker_version or '—' }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Total Containers</span>
+      <span class="info-value" id="totalContainers">{{ status.containers if status.containers is not none else '—' }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Running Containers</span>
+      <span class="info-value" id="runningContainers">{{ status.running if status.running is not none else '—' }}</span>
+    </div>
+    <div class="info-item" style="grid-column:1/-1;">
+      <span class="info-label">Message</span>
+      <span class="info-value" id="connMessage" style="color:{% if status.status == 'connected' %}#3fb950{% elif status.status == 'error' %}#f85149{% else %}#8b949e{% endif %}">
+        {{ status.message }}
+      </span>
+    </div>
+    {% if status.container_names %}
+    <div class="info-item" style="grid-column:1/-1;">
+      <span class="info-label">Container Names on Kali</span>
+      <span class="info-value" style="color:#3fb950">{{ status.container_names | join(', ') }}</span>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- How to switch mode -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header"><h2>⚙️ How to Switch Mode</h2></div>
+  <div class="about-body">
+    <div class="about-row">
+      <span class="about-label">🟡 Demo Mode</span>
+      <span class="about-value">
+        <code>scanner/data_provider.py</code> line 14: <code style="color:#e3b341">DATA_MODE = "demo"</code>
+      </span>
+    </div>
+    <div class="about-row">
+      <span class="about-label">🔵 Lab Mode</span>
+      <span class="about-value">
+        <code>scanner/data_provider.py</code> line 14: <code style="color:#58a6ff">DATA_MODE = "lab"</code>
+        <br><span style="color:var(--text-muted);font-size:12px;">Static Kali data — no live connection needed.</span>
+      </span>
+    </div>
+    <div class="about-row">
+      <span class="about-label">🟢 Live Mode</span>
+      <span class="about-value">
+        <code>scanner/data_provider.py</code> line 14: <code style="color:#3fb950">DATA_MODE = "live"</code>
+        <br><span style="color:var(--text-muted);font-size:12px;">Requires: Kali running + SSH accessible + Docker running on Kali.</span>
+      </span>
+    </div>
+  </div>
+</section>
+
+<!-- SSH connection details -->
+<section class="table-section">
+  <div class="table-header"><h2>🔐 SSH Connection Details</h2></div>
+  <div class="about-body">
+    <div class="about-row"><span class="about-label">SSH Host (from .env)</span><span class="about-value"><code>KALI_SSH_HOST=127.0.0.1</code></span></div>
+    <div class="about-row"><span class="about-label">SSH Port (from .env)</span><span class="about-value"><code>KALI_SSH_PORT=2222</code> → Kali port 22</span></div>
+    <div class="about-row"><span class="about-label">SSH User (from .env)</span><span class="about-value"><code>KALI_SSH_USER=selvapriya</code></span></div>
+    <div class="about-row"><span class="about-label">Password</span><span class="about-value"><code>KALI_SSH_PASSWORD</code> in <code>.env</code> (never in source code)</span></div>
+    <div class="about-row"><span class="about-label">Kali VM IP</span><span class="about-value"><code>10.0.2.15</code> (VirtualBox NAT internal)</span></div>
+    <div class="about-row"><span class="about-label">Windows Host IP</span><span class="about-value"><code>172.17.26.5</code></span></div>
+    <div class="about-row"><span class="about-label">Test SSH from Windows</span><span class="about-value"><code>ssh -p 2222 selvapriya@127.0.0.1</code></span></div>
+    <div class="about-row"><span class="about-label">Check Docker on Kali</span><span class="about-value"><code>sudo systemctl status docker</code></span></div>
+    <div class="about-row"><span class="about-label">Add user to docker group</span><span class="about-value"><code>sudo usermod -aG docker selvapriya && newgrp docker</code></span></div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function testConnection(btn) {
+  btn.disabled = true;
+  btn.textContent = "⏳ Testing...";
+  fetch("/api/connection-status")
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      btn.disabled = false;
+      btn.textContent = "🔄 Test Connection Now";
+
+      function statusHtml(v) {
+        if (!v || v === "n/a") return "<span style='color:#8b949e'>N/A</span>";
+        var col = v === "connected" ? "#3fb950" : v === "failed" ? "#f85149" : "#e3b341";
+        return "<span style='color:" + col + ";font-weight:700'>" + v.toUpperCase() + "</span>";
+      }
+
+      document.getElementById("sshStatus").innerHTML       = statusHtml(d.ssh_status);
+      document.getElementById("dockerStatus").innerHTML    = statusHtml(d.docker_status);
+      document.getElementById("kaliHost").textContent      = d.kali_hostname  || "—";
+      document.getElementById("dockerVer").textContent     = d.docker_version || "—";
+      document.getElementById("totalContainers").textContent   = d.containers != null ? d.containers : "—";
+      document.getElementById("runningContainers").textContent = d.running    != null ? d.running    : "—";
+      document.getElementById("connMessage").textContent   = d.message || "—";
+      document.getElementById("connMessage").style.color   =
+        d.status === "connected" ? "#3fb950" : d.status === "error" ? "#f85149" : "#8b949e";
+
+      if (d.status === "connected") {
+        showToast("✅ Connected! Host: " + d.kali_hostname + " | Docker: " + d.docker_version + " | " + d.containers + " container(s)", "success");
+      } else if (d.status === "lab" || d.status === "demo") {
+        showToast("🔵 " + d.message, "info");
+      } else {
+        showToast("❌ " + d.message, "error");
+      }
+    })
+    .catch(function() {
+      btn.disabled = false;
+      btn.textContent = "🔄 Test Connection Now";
+      showToast("❌ Request failed.", "error");
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}{{ c.name }} — Docker Security Assessment{% endblock %}
+{% block page_title %}Container Detail{% endblock %}
+{% block page_subtitle %}Security findings for {{ c.name }}{% endblock %}
+
+{% block content %}
+
+<!-- ── Container Header Card ── -->
+<section class="table-section" style="margin-bottom:24px;">
+  <div class="container-card-header">
+    <div>
+      <span class="container-name-lg">{{ c.name }}</span>
+      {% if c.is_demo %}
+        <span class="badge-demo">DEMO</span>
+      {% else %}
+        <span class="badge-lab">LAB</span>
+      {% endif %}
+      <code class="image-tag" style="margin-left:10px;">{{ c.image }}</code>
+    </div>
+    <div class="container-card-meta">
+      <span class="status-badge status-{{ c.status }}">{{ c.status | upper }}</span>
+      <span class="risk-badge risk-{{ c.risk_level | replace(' ', '-') | lower }}">{{ c.risk_level }}</span>
+      <span class="score-circle" data-score="{{ c.score }}">{{ c.score }}</span>
+    </div>
+  </div>
+
+  <!-- Meta info grid -->
+  <div class="info-grid">
+    <div class="info-item">
+      <span class="info-label">Container ID</span>
+      <span class="info-value"><code>{{ c.id }}</code></span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Network Mode</span>
+      <span class="info-value">{{ c.network_mode }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">User</span>
+      <span class="info-value">{{ c.user }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Privileged</span>
+      <span class="info-value">
+        {% if c.privileged %}
+          <span class="sev-badge sev-critical">YES</span>
+        {% else %}
+          <span class="sev-badge sev-low">NO</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Read-Only Filesystem</span>
+      <span class="info-value">
+        {% if c.readonly_rootfs %}
+          <span class="sev-badge sev-low">YES</span>
+        {% else %}
+          <span class="sev-badge sev-medium">NO</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Port Mappings</span>
+      <span class="info-value">{{ c.port_mappings | join(', ') }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Volume Binds</span>
+      <span class="info-value">{{ c.binds | join(', ') if c.binds else 'None' }}</span>
+    </div>
+    <div class="info-item">
+      <span class="info-label">Data Source</span>
+      <span class="info-value"><span class="source-badge">{{ c.data_source }}</span></span>
+    </div>
+  </div>
+</section>
+
+<!-- ── Security Findings ── -->
+<section class="table-section">
+  <div class="table-header">
+    <h2>🛡️ Security Findings</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-scan" id="scan-btn-{{ c.id }}"
+              onclick="runScan('{{ c.name }}', '{{ c.id }}')">🔍 Re-Scan</button>
+      <a href="{{ url_for('containers_page') }}" class="btn btn-view">← All Containers</a>
+    </div>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table findings-table">
+      <thead>
+        <tr>
+          <th>Check</th>
+          <th>Status</th>
+          <th>Severity</th>
+          <th>Description</th>
+          <th>Recommendation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in c.findings %}
+        <tr class="finding-row finding-row-{{ f.status | lower }}">
+          <td><strong>{{ f.check }}</strong></td>
+          <td>
+            <span class="status-pill status-pill-{{ f.status | lower }}">
+              {{ f.status }}
+            </span>
+          </td>
+          <td>
+            <span class="sev-badge sev-{{ f.severity | lower }}">
+              {{ f.severity }}
+            </span>
+          </td>
+          <td>{{ f.description }}</td>
+          <td class="rec-cell">{{ f.recommendation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

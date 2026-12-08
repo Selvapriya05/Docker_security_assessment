@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}About — Docker Security Assessment{% endblock %}
+{% block page_title %}About DockerSec{% endblock %}
+{% block page_subtitle %}Docker Container Security Assessment — Academic Project{% endblock %}
+
+{% block content %}
+
+<div class="two-col-row" style="margin-bottom:20px;">
+
+  <!-- Project Info -->
+  <section class="table-section">
+    <div class="table-header"><h2>🐳 Project Overview</h2></div>
+    <div class="about-body">
+      <div class="about-row">
+        <span class="about-label">Project Name</span>
+        <span class="about-value"><strong>DockerSec — Docker Container Security Assessment</strong></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Purpose</span>
+        <span class="about-value">Assess Docker container security misconfigurations and visualise vulnerability findings</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Type</span>
+        <span class="about-value">Academic cybersecurity project — defensive use only</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Current Mode</span>
+        <span class="about-value">
+          <span class="mode-tag mode-{{ mode }} risk-badge
+            {% if mode == 'live' %}risk-secure{% elif mode == 'lab' %}risk-low-risk{% else %}risk-medium-risk{% endif %}">
+            {% if mode == 'live' %}🟢 LIVE{% elif mode == 'lab' %}🔵 LAB{% else %}🟡 DEMO{% endif %}
+          </span>
+        </span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Security Checks</span>
+        <span class="about-value">7 checks per container (Privileged, Root User, Host Network, Read-Only FS, Sensitive Mounts, Docker Socket, Exposed Ports)</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Scoring Method</span>
+        <span class="about-value">Score starts at 100. CRITICAL −30, HIGH −20, MEDIUM −10, LOW −5 per FAIL finding</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tech Stack -->
+  <section class="table-section">
+    <div class="table-header"><h2>⚙️ Technology Stack</h2></div>
+    <div class="about-body">
+      <div class="about-row">
+        <span class="about-label">Backend</span>
+        <span class="about-value"><strong>Python 3 · Flask</strong></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Frontend</span>
+        <span class="about-value"><strong>HTML5 · CSS3 · JavaScript · Chart.js</strong></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">SSH Connection</span>
+        <span class="about-value"><strong>Paramiko</strong> — SSH to Kali Linux</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Docker Access</span>
+        <span class="about-value"><strong>Docker CLI via SSH</strong> — <code>docker ps</code> · <code>docker inspect</code></span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Dev Platform</span>
+        <span class="about-value">Windows (Flask) + Kali Linux in VirtualBox (Docker)</span>
+      </div>
+      <div class="about-row">
+        <span class="about-label">Future: Vuln Scan</span>
+        <span class="about-value">Trivy integration (planned next phase)</span>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Architecture -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header"><h2>🏗️ Architecture</h2></div>
+  <div class="about-body">
+    <div class="about-row">
+      <span class="about-label">Windows Host</span>
+      <span class="about-value"><code>172.17.26.5</code> — Flask dashboard runs here</span>
+    </div>
+    <div class="about-row">
+      <span class="about-label">Kali Linux VM</span>
+      <span class="about-value"><code>10.0.2.15</code> — Docker daemon runs here (VirtualBox NAT)</span>
+    </div>
+    <div class="about-row">
+      <span class="about-label">SSH Tunnel</span>
+      <span class="about-value">Windows port <code>2222</code> → VirtualBox → Kali port <code>22</code></span>
+    </div>
+    <div class="about-row">
+      <span class="about-label">Data Flow</span>
+      <span class="about-value">Flask → Paramiko SSH → <code>docker inspect</code> on Kali → JSON → Security checks → Dashboard</span>
+    </div>
+    <div class="about-row">
+      <span class="about-label">No TCP 2375</span>
+      <span class="about-value">Docker daemon port is never exposed publicly — SSH only</span>
+    </div>
+    <div class="about-row">
+      <span class="about-label">Credentials</span>
+      <span class="about-value">All SSH settings stored in <code>.env</code> file — never hard-coded in source</span>
+    </div>
+  </div>
+</section>
+
+<!-- Data Modes -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header"><h2>🔄 Data Modes</h2></div>
+  <div class="about-body">
+    <div class="about-row">
+      <span class="about-label"><span class="sl-tag sl-ready" style="font-size:12px;">🟢 LIVE</span></span>
+      <span class="about-value">
+        Real Docker data fetched from Kali via SSH + <code>docker inspect</code>.<br>
+        Fails clearly if Kali is unreachable — never shows fake data.<br>
+        Set: <code style="color:#3fb950">DATA_MODE = "live"</code> in <code>scanner/data_provider.py</code>
+      </span>
+    </div>
+    <div class="about-row">
+      <span class="about-label"><span class="sl-tag sl-demo" style="font-size:12px;">🔵 LAB</span></span>
+      <span class="about-value">
+        Real Kali container data stored statically — no live connection needed.<br>
+        Set: <code style="color:#58a6ff">DATA_MODE = "lab"</code>
+      </span>
+    </div>
+    <div class="about-row">
+      <span class="about-label"><span class="sl-tag sl-planned" style="font-size:12px;">🟡 DEMO</span></span>
+      <span class="about-value">
+        Simulated containers for offline development and demonstration.<br>
+        Set: <code style="color:#e3b341">DATA_MODE = "demo"</code>
+      </span>
+    </div>
+  </div>
+</section>
+
+<!-- Project Status -->
+<section class="table-section" style="margin-bottom:20px;">
+  <div class="table-header"><h2>📋 Feature Status</h2></div>
+  <ul class="status-list">
+    <li><span class="sl-name">Dashboard with Charts</span>          <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">Container Overview Table</span>       <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">Vulnerability Scan Page</span>        <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">Security Checks Page</span>           <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">Reports Page (Print/PDF)</span>       <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">SSH Live Connection to Kali</span>    <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">Connection Test Page</span>           <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">Scan History</span>                   <span class="sl-tag sl-ready">✓ Complete</span></li>
+    <li><span class="sl-name">Trivy Vulnerability Scanning</span>   <span class="sl-tag sl-planned">⏳ Next Phase</span></li>
+    <li><span class="sl-name">PDF Export (automated)</span>         <span class="sl-tag sl-planned">⏳ Next Phase</span></li>
+  </ul>
+</section>
+
+<!-- Ethical Use -->
+<div class="notice-banner" style="background:rgba(248,81,73,0.08);border-color:rgba(248,81,73,0.3);color:#f85149;">
+  ⚠️ <strong>Ethical Use Disclaimer:</strong>
+  This tool is developed strictly for <strong>authorised, defensive cybersecurity purposes</strong> as part of an academic project.
+  Only scan containers and images you own or have explicit written permission to assess.
+  Do not use this tool against unauthorised systems.
+  This tool contains no exploitation, attack, or malicious features.
+</div>
+
+{% endblock %}
